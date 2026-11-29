@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infervue · Clean solar panels only when it pays</title>
+<meta name="description" content="Infervue uses drones and computer vision to measure how dirty every solar panel row is, decide when cleaning is worth it, and prove the energy you get back. For homeowners, businesses and solar farms.">
+<link rel="alternate" hreflang="en" href="https://infervue.com/">
+<link rel="alternate" hreflang="es" href="https://infervue.com/es/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FAF8F4;--surface:#FFFFFF;--sand:#EFE9DF;--border:#E2DCD1;
+  --ink:#16191D;--muted:#545B63;
+  --primary:#0E5A52;--primary-hover:#0A463F;--on-primary:#FFFFFF;
+  --data-clean:#2F7D6E;--data-mid:#D6AE5A;--data-dirty:#B0602A;
+  --r-sm:4px;--r-md:8px;--r-lg:12px;
+  --shadow:0 1px 2px rgba(22,25,29,.06),0 8px 24px rgba(22,25,29,.06);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --wrap:1160px;--gutter:24px;--section:96px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/28px var(--sans);-webkit-font-smoothing:antialiased}
+img,svg{max-width:100%;height:auto;display:block}
+a{color:var(--primary);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--primary-hover)}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px;border-radius:2px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--gutter)}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--surface);padding:8px 12px;border-radius:var(--r-sm);z-index:10}
+.skip:focus{left:8px}
+.label{font:500 13px/18px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 16px}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
+h1{font-size:56px;line-height:60px;letter-spacing:-.02em}
+h2{font-size:40px;line-height:46px}
+h3{font-size:24px;line-height:32px}
+p{margin:0}
+.lead{font-size:20px;line-height:30px;color:var(--muted);max-width:56ch}
+.muted{color:var(--muted)}
+section{padding:var(--section) 0}
+section,[id]{scroll-margin-top:68px}
+.band{background:var(--sand)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 16px/24px var(--sans);padding:12px 20px;border-radius:var(--r-md);text-decoration:none;border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn-primary{background:var(--primary);color:var(--on-primary)}
+.btn-primary:hover{background:var(--primary-hover);color:var(--on-primary)}
+.btn-secondary{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn-secondary:hover{background:var(--sand);color:var(--ink)}
+
+/* Header */
+header{position:sticky;top:0;z-index:5;background:rgba(250,248,244,.94);backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid var(--border)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:68px;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.nav ul{display:flex;gap:28px;list-style:none;margin:0;padding:0}
+.nav ul a{color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+.nav ul a:hover{color:var(--primary)}
+.nav .btn{padding:9px 16px;font-size:15px}
+.nav-right{display:flex;align-items:center;gap:16px}
+.lang{font:500 14px/20px var(--mono);color:var(--ink);text-decoration:none;padding:6px 8px;border:1px solid var(--border);border-radius:var(--r-sm)}
+.lang:hover{background:var(--sand);color:var(--ink)}
+
+/* Hero */
+.hero{padding:80px 0 96px}
+.hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:64px;align-items:center}
+.hero h1{max-width:12ch}
+.hero .lead{margin-top:24px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.hero-note{margin-top:24px;font-size:15px;line-height:24px;color:var(--muted)}
+.map-card{max-width:560px;width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:8px}
+
+/* Problem */
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:48px;border-top:1px solid var(--ink)}
+.fact{padding:24px 32px 0 0}
+.fact + .fact{padding-left:32px;border-left:1px solid var(--border)}
+.fact .num{font:500 44px/52px var(--mono);letter-spacing:-.02em}
+.fact p{margin-top:8px;color:var(--ink)}
+.fact .src{display:block;margin-top:12px;font-size:15px;line-height:24px}
+.section-head{max-width:720px}
+.section-head .lead{margin-top:16px}
+
+/* Steps */
+.steps{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px;counter-reset:step}
+.steps li{border-top:2px solid var(--primary);padding-top:20px}
+.steps .n{font:500 13px/18px var(--mono);color:var(--primary);letter-spacing:.06em;text-transform:uppercase}
+.steps h3{margin-top:12px;font-size:20px;line-height:28px}
+.steps p{margin-top:8px;color:var(--muted);font-size:16px;line-height:26px}
+
+/* Audiences */
+.aud{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin-top:48px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:32px}
+.card.home{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.card.home .label,.card.home .muted{color:rgba(255,255,255,.8)}
+.card.home a.btn{background:var(--on-primary);color:var(--primary)}
+.card.home a.btn:hover{background:var(--sand);color:var(--primary-hover)}
+.card.home :focus-visible{outline-color:var(--on-primary)}
+.card h3{font-size:28px;line-height:36px}
+.card > p{margin-top:12px}
+.ticks{list-style:none;margin:24px 0 32px;padding:0;display:grid;gap:14px}
+.ticks li{position:relative;padding-left:28px}
+.ticks li::before{content:"";position:absolute;left:2px;top:8px;width:12px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
+.plants dl{margin:24px 0 32px;display:grid;gap:0}
+.plants dl div{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--border)}
+.plants dt{font:500 13px/24px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.plants dd{margin:0}
+
+/* Team */
+.team{display:grid;grid-template-columns:1fr 1.4fr;gap:64px;align-items:start}
+.person{display:flex;gap:20px;align-items:flex-start}
+.avatar{flex:none;width:72px;height:72px;border-radius:50%;background:var(--sand);border:1px solid var(--border);display:grid;place-items:center;font:500 22px/1 var(--mono);color:var(--primary)}
+.person h3{font-size:22px;line-height:30px}
+.person .role{font:500 13px/18px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.person p{margin-top:12px}
+
+/* Quote form */
+.quote{display:grid;grid-template-columns:1fr 1.3fr;gap:64px;align-items:start}
+form{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:32px;display:grid;gap:20px}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;margin-bottom:10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg label{position:relative;display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;text-align:center;padding:10px 8px;border:1px solid var(--border);border-radius:var(--r-md);font-size:15px;line-height:22px;font-weight:500;background:var(--bg)}
+.seg input:checked + span{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+.seg input:focus-visible + span{outline:3px solid var(--primary);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field label{display:block;font-weight:500;font-size:15px;line-height:22px;margin-bottom:6px}
+.field .hint{font-weight:400;color:var(--muted)}
+input[type=text],input[type=email],textarea{width:100%;font:400 16px/24px var(--sans);color:var(--ink);background:var(--surface);border:1px solid #BDB5A8;border-radius:var(--r-sm);padding:10px 12px}
+input:focus-visible,textarea:focus-visible{outline:3px solid var(--primary);outline-offset:1px;border-color:var(--primary)}
+textarea{min-height:104px;resize:vertical}
+.form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.form-foot p{font-size:15px;line-height:22px;color:var(--muted);flex:1;min-width:220px}
+.contact-list{margin-top:32px;display:grid;gap:12px}
+
+/* Footer */
+footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 40px;font-size:15px;line-height:24px}
+.foot{display:grid;grid-template-columns:1fr 2fr;gap:48px}
+.foot ol{margin:12px 0 0;padding-left:20px;color:var(--muted)}
+.foot ol li{margin-bottom:6px}
+.legal{margin-top:40px;padding-top:20px;border-top:1px solid var(--border);color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+
+/* Responsive */
+@media (max-width:1024px){
+  .hero-grid{grid-template-columns:1fr;gap:48px}
+  .hero h1{max-width:16ch}
+  .steps{grid-template-columns:repeat(2,1fr);row-gap:40px}
+  .aud,.team,.quote{grid-template-columns:1fr;gap:40px}
+  .nav ul{gap:20px}
+}
+@media (max-width:760px){
+  :root{--gutter:16px;--section:64px}
+  body{font-size:16px;line-height:26px}
+  h1{font-size:38px;line-height:44px}
+  h2{font-size:30px;line-height:36px}
+  .lead{font-size:18px;line-height:28px}
+  .nav ul{display:none}
+  .hero{padding:48px 0 64px}
+  .facts{grid-template-columns:1fr}
+  .fact,.fact + .fact{padding:24px 0;border-left:0}
+  .fact + .fact{border-top:1px solid var(--border)}
+  .steps{grid-template-columns:1fr;row-gap:32px}
+  .card,form{padding:24px}
+  .card h3{font-size:24px;line-height:32px}
+  .plants dl div{grid-template-columns:1fr;gap:2px}
+  .row2{grid-template-columns:1fr}
+  .seg{grid-template-columns:1fr}
+  .foot{grid-template-columns:1fr;gap:32px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Infervue, home">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="7" width="24" height="12" rx="2" fill="none" stroke="var(--ink)" stroke-width="1.6"/><path d="M9 7v12M17 7v12" stroke="var(--ink)" stroke-width="1.6"/><rect x="17.8" y="7.8" width="6.4" height="10.4" rx="1" fill="var(--data-dirty)" fill-opacity=".9"/><rect x="1.8" y="7.8" width="6.4" height="10.4" rx="1" fill="var(--data-clean)" fill-opacity=".55"/></svg>
+      Infervue
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#homeowners">Homeowners</a></li>
+        <li><a href="#plants">Solar farms</a></li>
+        <li><a href="#team">Team</a></li>
+      </ul>
+    </nav>
+    <div class="nav-right">
+      <a class="lang" href="es/" hreflang="es" lang="es" aria-label="Ver en español">ES</a>
+      <a class="btn btn-primary" href="#quote">Get a quote</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="label">Drone solar panel cleaning</p>
+        <h1>Clean solar panels only when it pays.</h1>
+        <p class="lead">Infervue uses drones and computer vision to measure how dirty every panel row is, decide when cleaning is worth it, and prove the energy you get back.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#quote">Get a cleaning quote</a>
+          <a class="btn btn-secondary" href="#how">See how it works</a>
+        </div>
+        <p class="hero-note">For homeowners, businesses and solar farms.</p>
+      </div>
+      <div class="map-card"><svg viewBox="0 0 502 348" role="img" aria-labelledby="map-title map-desc" class="map"><title id="map-title">Illustration of an Infervue soiling map</title><desc id="map-desc">Six rows of solar panels shaded from clean teal to dirty amber, with a dashed drone route over the dirtiest row that is due for cleaning next.</desc><g font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--muted)"><text x="24" y="30">SOILING MAP · BLOCK A</text><text x="478" y="30" text-anchor="end">ILLUSTRATION</text></g><rect x="16" y="50" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="70" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="116" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="162" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="208" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="254" y="56" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="300" y="56" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="346" y="56" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="392" y="56" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="438" y="56" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="16" y="92" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="70" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="116" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="162" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="208" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="254" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="300" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="346" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="392" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="438" y="98" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="16" y="134" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="70" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="116" y="140" width="40" height="24" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="162" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="208" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="254" y="140" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="300" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="346" y="140" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="392" y="140" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="438" y="140" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="16" y="176" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="182" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="70" y="182" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="116" y="182" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="162" y="182" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="208" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="254" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="300" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="346" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="392" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="438" y="182" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="16" y="218" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="224" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="70" y="224" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="116" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="162" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="208" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="254" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="300" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="346" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="392" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="438" y="224" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="16" y="260" width="470" height="36" rx="4" fill="var(--sand)"/><rect x="24" y="266" width="40" height="24" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="70" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="116" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="162" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="208" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="254" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="300" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="346" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="392" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><rect x="438" y="266" width="40" height="24" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><path d="M14 152.0 H488" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 5" fill="none"/><g transform="translate(320.0,152.0)"><circle r="11" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="var(--ink)" stroke-width="1.5"/></g><g font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--muted)"><text x="24" y="334">CLEANER</text><rect x="94" y="324" width="18" height="12" rx="2" fill="var(--data-clean)" fill-opacity="0.55"/><rect x="116" y="324" width="18" height="12" rx="2" fill="var(--data-mid)" fill-opacity="0.85"/><rect x="138" y="324" width="18" height="12" rx="2" fill="var(--data-dirty)" fill-opacity="0.9"/><text x="164" y="334">DIRTIER</text><text x="478" y="334" text-anchor="end">- - NEXT CLEANING RUN</text></g></svg></div>
+    </div>
+  </section>
+
+  <section class="band" id="problem" aria-labelledby="problem-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="label">The problem</p>
+        <h2 id="problem-h">Dirt quietly steals solar energy.</h2>
+        <p class="lead">Dust, pollen, smoke and bird droppings block sunlight. Most panels get cleaned on a fixed calendar, or only when someone notices the bill went up.</p>
+      </div>
+      <div class="facts">
+        <div class="fact">
+          <div class="num">4–7%</div>
+          <p>of the world’s solar energy is lost to dirt on panels.</p>
+          <a class="src" href="https://iea-pvps.org/fact-sheets/fs-soiling-losses/">Source: IEA PVPS</a>
+        </div>
+        <div class="fact">
+          <div class="num">Up to 39%</div>
+          <p>of output lost in a year without cleaning in the Atacama Desert, one of the dustiest solar regions.</p>
+          <a class="src" href="https://research.rug.nl/en/publications/effects-of-soiling-on-photovoltaic-pv-modules-in-the-atacama-dese/">Source: Cordero et al., Atacama study</a>
+        </div>
+        <div class="fact">
+          <div class="num">2 TW+</div>
+          <p>of solar installed worldwide by 2024. Every panel needs cleaning over a 25+ year life.</p>
+          <a class="src" href="https://www.pv-magazine.com/2024/11/13/global-installed-pv-capacity-tops-2-tw/">Source: pv magazine</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="label">How it works</p>
+        <h2 id="how-h">Measure first. Clean what matters. Prove the result.</h2>
+        <p class="lead"><strong style="color:var(--ink);font-weight:600">Infervue = inference + view.</strong> We see every panel, then infer when cleaning pays.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="n">01 · View</span>
+          <h3>Inspect</h3>
+          <p>A drone photographs your panels from above. No one has to climb on your roof.</p>
+        </li>
+        <li>
+          <span class="n">02 · Inference</span>
+          <h3>Score</h3>
+          <p>Computer vision rates how dirty each panel or row is.</p>
+        </li>
+        <li>
+          <span class="n">03 · Inference</span>
+          <h3>Decide</h3>
+          <p>We compare the energy you’re losing with the cost of cleaning, and only recommend cleaning when it pays.</p>
+        </li>
+        <li>
+          <span class="n">04</span>
+          <h3>Clean and verify</h3>
+          <p>A tethered drone washes the panels with pure, deionized water at low pressure. You get before-and-after photos.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" id="audiences" aria-labelledby="aud-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="label">Who it’s for</p>
+        <h2 id="aud-h">From one rooftop to a whole solar farm.</h2>
+      </div>
+      <div class="aud">
+        <article class="card home" id="homeowners" aria-labelledby="home-h">
+          <p class="label">Homeowners</p>
+          <h3 id="home-h">Find out if your panels need cleaning.</h3>
+          <p class="muted">Tell us where you live and about your system. We’ll let you know when we can clean in your area and what it would cost.</p>
+          <ul class="ticks">
+            <li>No ladders and no one walking on your roof</li>
+            <li>Pure water and soft, low-pressure cleaning that’s gentle on panels</li>
+            <li>Before-and-after photos of your panels</li>
+            <li>An honest answer if cleaning isn’t worth it yet</li>
+          </ul>
+          <a class="btn" href="#quote" data-segment="home">Get a home quote</a>
+        </article>
+        <article class="card plants" id="plants" aria-labelledby="plants-h">
+          <p class="label">Solar farms and businesses</p>
+          <h3 id="plants-h">Pilot program for 2027</h3>
+          <p>We’re looking for pilot sites, from commercial rooftops to small solar farms.</p>
+          <dl>
+            <div><dt>Who</dt><dd>Solar farms of 1–20 MW, commercial rooftops and O&amp;M companies</dd></div>
+            <div><dt>Pilot</dt><dd>Free inspection and cleaning of one section of your site</dd></div>
+            <div><dt>You get</dt><dd>A soiling map and a report of the energy recovered, measured with your own monitoring data</dd></div>
+          </dl>
+          <a class="btn btn-secondary" href="#quote" data-segment="farm">Request a pilot</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="team" aria-labelledby="team-h">
+    <div class="wrap team">
+      <div class="section-head">
+        <p class="label">Team</p>
+        <h2 id="team-h">Built by a software engineer.</h2>
+      </div>
+      <div class="person">
+        <div class="avatar" aria-hidden="true">ND</div>
+        <div>
+          <h3>Nicolas Donoso</h3>
+          <p class="role">Founder</p>
+          <p>Based in California. 15+ years building and running cloud platforms at scale, currently as Senior Director of DevSecOps and Infrastructure at a US analytics company. He builds Infervue’s software himself, with a test drone in the field from day one.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="quote" aria-labelledby="quote-h">
+    <div class="wrap quote">
+      <div>
+        <p class="label">Contact</p>
+        <h2 id="quote-h">Get a quote or request a pilot.</h2>
+        <p class="lead" style="margin-top:16px">Tell us about your panels and we’ll reply by email.</p>
+        <div class="contact-list">
+          <p>Prefer email? Write to <a href="mailto:hello@infervue.com">hello@infervue.com</a></p>
+        </div>
+      </div>
+      <form id="quote-form" novalidate>
+        <fieldset>
+          <legend>I’m a</legend>
+          <div class="seg">
+            <label><input type="radio" name="segment" value="Homeowner" checked><span>Homeowner</span></label>
+            <label><input type="radio" name="segment" value="Business rooftop"><span>Business rooftop</span></label>
+            <label><input type="radio" name="segment" value="Solar farm or O&amp;M"><span>Solar farm or O&amp;M</span></label>
+          </div>
+        </fieldset>
+        <div class="row2">
+          <div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
+          <div class="field"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="f-loc">City and country</label><input id="f-loc" name="location" type="text" autocomplete="address-level2" required></div>
+          <div class="field"><label for="f-size">System size <span class="hint">(optional)</span></label><input id="f-size" name="size" type="text" placeholder="e.g. 24 panels or 8 kW"></div>
+        </div>
+        <div class="field"><label for="f-msg">Anything else? <span class="hint">(optional)</span></label><textarea id="f-msg" name="message" placeholder="When were the panels last cleaned? Roof type, access, questions…"></textarea></div>
+        <p id="form-error" role="alert" style="color:#8A2E12;font-size:15px;line-height:22px;margin:0" hidden>Please fill in your name, a valid email and your location.</p>
+        <div class="form-foot">
+          <button class="btn btn-primary" type="submit">Send request</button>
+          <p>This opens your email app with your details filled in, addressed to hello@infervue.com.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="brand" href="#top">Infervue</a>
+        <p class="muted" style="margin-top:12px">Drone solar panel cleaning, guided by data.</p>
+        <p style="margin-top:12px"><a href="mailto:hello@infervue.com">hello@infervue.com</a></p>
+      </div>
+      <div>
+        <p style="font-weight:600">Sources</p>
+        <ol>
+          <li><a href="https://iea-pvps.org/fact-sheets/fs-soiling-losses/">IEA PVPS, soiling losses fact sheet</a></li>
+          <li><a href="https://research.rug.nl/en/publications/effects-of-soiling-on-photovoltaic-pv-modules-in-the-atacama-dese/">Cordero et al., effects of soiling on PV modules in the Atacama Desert</a></li>
+          <li><a href="https://www.pv-magazine.com/2024/11/13/global-installed-pv-capacity-tops-2-tw/">pv magazine, global installed PV capacity tops 2 TW (Nov 2024)</a></li>
+        </ol>
+      </div>
+    </div>
+    <div class="legal"><span>© 2026 Infervue</span><span>The soiling map on this page is an illustration, not customer data.</span></div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var T = {
+    subjects: ['Home cleaning quote', 'Business rooftop quote', 'Pilot request'],
+    seg: 'I am a', name: 'Name', email: 'Email', loc: 'Location', size: 'System size'
+  };
+  var radios = document.querySelectorAll('input[name=segment]');
+  // Buttons that point at the form preselect who is asking.
+  document.querySelectorAll('[data-segment]').forEach(function(a){
+    a.addEventListener('click', function(){
+      radios[a.getAttribute('data-segment') === 'home' ? 0 : 2].checked = true;
+    });
+  });
+  var form = document.getElementById('quote-form');
+  var err = document.getElementById('form-error');
+  var emailOk = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var f = function(id){ return document.getElementById(id); };
+    var name = f('f-name').value.trim(), email = f('f-email').value.trim(), loc = f('f-loc').value.trim();
+    f('f-name').setAttribute('aria-invalid', name ? 'false' : 'true');
+    f('f-email').setAttribute('aria-invalid', emailOk(email) ? 'false' : 'true');
+    f('f-loc').setAttribute('aria-invalid', loc ? 'false' : 'true');
+    var ok = name && emailOk(email) && loc;
+    err.hidden = !!ok;
+    if (!ok) { (!name ? f('f-name') : !emailOk(email) ? f('f-email') : f('f-loc')).focus(); return; }
+    var i = 0; radios.forEach(function(r, k){ if (r.checked) i = k; });
+    var body = T.seg + ': ' + radios[i].value + '\n' + T.name + ': ' + name + '\n' + T.email + ': ' + email +
+               '\n' + T.loc + ': ' + loc + '\n' + T.size + ': ' + (f('f-size').value.trim() || '-') + '\n\n' + f('f-msg').value.trim();
+    window.location.href = 'mailto:hello@infervue.com?subject=' + encodeURIComponent(T.subjects[i] + ' · ' + loc) + '&body=' + encodeURIComponent(body);
+  });
+})();
+</script>
+</body>
+</html>
