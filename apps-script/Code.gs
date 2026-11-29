@@ -3,7 +3,8 @@
  *
  * Deploy: Extensions/Deploy → New deployment → type "Web app",
  *   Execute as: Me · Who has access: Anyone.
- * Mail is sent from the Google account that deploys the script.
+ * Requests land as unread messages in the inbox of the Google account that
+ * deploys the script (Gmail API advanced service required).
  */
 
 const RECIPIENT = 'hello@infervue.com';   // where quote requests go
@@ -50,7 +51,7 @@ function doPost(e) {
       'Reply to this email to answer ' + name + ' directly.'
     ].join('\n');
 
-    MailApp.sendEmail({ to: RECIPIENT, replyTo: email, name: 'Infervue website', subject: subject, body: body });
+    deliver_(subject, body, email);
 
     if (SHEET_ID) {
       SpreadsheetApp.openById(SHEET_ID).getSheets()[0]
@@ -61,6 +62,43 @@ function doPost(e) {
     console.error(err);
     return json_({ ok: false, error: 'server' });
   }
+}
+
+/**
+ * Puts the request straight into the inbox of the account running the script,
+ * as an unread message, instead of sending an email. (Gmail files mail you send
+ * to yourself, or to your own alias, under Sent only.) Needs the Gmail API
+ * advanced service: Services → + → Gmail API. Falls back to sending if that fails.
+ */
+function deliver_(subject, body, replyTo) {
+  const b64 = s => Utilities.base64Encode(s, Utilities.Charset.UTF_8);
+  try {
+    const raw = [
+      'From: Infervue website <' + RECIPIENT + '>',
+      'To: ' + RECIPIENT,
+      'Reply-To: ' + replyTo,
+      'Subject: =?UTF-8?B?' + b64(subject) + '?=',
+      'Date: ' + new Date().toUTCString(),
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      b64(body)
+    ].join('\r\n');
+    Gmail.Users.Messages.insert(
+      { raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8), labelIds: ['INBOX', 'UNREAD'] },
+      'me'
+    );
+  } catch (err) {
+    console.error('Inbox insert failed, sending instead: ' + err);
+    MailApp.sendEmail({ to: RECIPIENT, replyTo: replyTo, name: 'Infervue website', subject: subject, body: body });
+  }
+}
+
+/** Run once from the editor after adding the Gmail API service, to grant access. */
+function authorize() {
+  Gmail.Users.getProfile('me');
+  MailApp.getRemainingDailyQuota();
 }
 
 function doGet() {
