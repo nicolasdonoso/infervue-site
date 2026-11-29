@@ -134,6 +134,8 @@ legend{font-weight:600;margin-bottom:10px}
 input[type=text],input[type=email],textarea{width:100%;font:400 16px/24px var(--sans);color:var(--ink);background:var(--surface);border:1px solid #BDB5A8;border-radius:var(--r-sm);padding:10px 12px}
 input:focus-visible,textarea:focus-visible{outline:3px solid var(--primary);outline-offset:1px;border-color:var(--primary)}
 textarea{min-height:104px;resize:vertical}
+input[aria-invalid=true]{border-color:#B42318;box-shadow:0 0 0 1px #B42318}
+.field-error{margin:6px 0 0;color:#8A2E12;font-size:14px;line-height:20px}
 .form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
 .form-foot p{font-size:15px;line-height:22px;color:var(--muted);flex:1;min-width:220px}
 .contact-list{margin-top:32px;display:grid;gap:12px}
@@ -350,16 +352,16 @@ footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 
           </div>
         </fieldset>
         <div class="row2">
-          <div class="field"><label for="f-name">Nombre</label><input id="f-name" name="name" type="text" autocomplete="name" required></div>
-          <div class="field"><label for="f-email">Correo electrónico</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
+          <div class="field"><label for="f-name">Nombre</label><input id="f-name" name="name" type="text" autocomplete="name" required aria-describedby="e-name"><p class="field-error" id="e-name" hidden>Escribe tu nombre.</p></div>
+          <div class="field"><label for="f-email">Correo electrónico</label><input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="nombre@ejemplo.com" required aria-describedby="e-email"><p class="field-error" id="e-email" hidden>Escribe un correo válido, como nombre@ejemplo.com.</p></div>
         </div>
         <div class="row2">
-          <div class="field"><label for="f-loc">Ciudad y país</label><input id="f-loc" name="location" type="text" autocomplete="address-level2" required></div>
+          <div class="field"><label for="f-loc">Ciudad y país</label><input id="f-loc" name="location" type="text" autocomplete="address-level2" required aria-describedby="e-loc"><p class="field-error" id="e-loc" hidden>Escribe tu ciudad y país.</p></div>
           <div class="field"><label for="f-size">Tamaño del sistema <span class="hint">(opcional)</span></label><input id="f-size" name="size" type="text" placeholder="ej. 24 paneles u 8 kW"></div>
         </div>
         <div class="field"><label for="f-msg">¿Algo más? <span class="hint">(opcional)</span></label><textarea id="f-msg" name="message" placeholder="¿Cuándo se limpiaron por última vez? Tipo de techo, acceso, preguntas…"></textarea></div>
         <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-        <p id="form-error" role="alert" style="color:#8A2E12;font-size:15px;line-height:22px;margin:0" hidden>Completa tu nombre, un correo válido y tu ubicación.</p>
+        <p id="form-error" role="alert" style="color:#8A2E12;font-size:15px;line-height:22px;margin:0" hidden>Revisa los campos marcados en rojo.</p>
         <div class="form-foot">
           <button class="btn btn-primary" type="submit">Enviar solicitud</button>
           <p>Te responderemos por correo.</p>
@@ -412,13 +414,25 @@ footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 
   var form = document.getElementById('quote-form');
   var err = document.getElementById('form-error');
   var emailOk = function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); };
+  var mark = function(inputId, errId, valid){
+    document.getElementById(inputId).setAttribute('aria-invalid', valid ? 'false' : 'true');
+    document.getElementById(errId).hidden = valid;
+  };
+  [['f-name', 'e-name'], ['f-email', 'e-email'], ['f-loc', 'e-loc']].forEach(function(p){
+    document.getElementById(p[0]).addEventListener('input', function(){
+      if (this.getAttribute('aria-invalid') === 'true') {
+        var v = this.value.trim(), ok = p[0] === 'f-email' ? emailOk(v) : !!v;
+        if (ok) { mark(p[0], p[1], true); if (!document.querySelector('#quote-form [aria-invalid=true]')) err.hidden = true; }
+      }
+    });
+  });
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var f = function(id){ return document.getElementById(id); };
     var name = f('f-name').value.trim(), email = f('f-email').value.trim(), loc = f('f-loc').value.trim();
-    f('f-name').setAttribute('aria-invalid', name ? 'false' : 'true');
-    f('f-email').setAttribute('aria-invalid', emailOk(email) ? 'false' : 'true');
-    f('f-loc').setAttribute('aria-invalid', loc ? 'false' : 'true');
+    mark('f-name', 'e-name', !!name);
+    mark('f-email', 'e-email', emailOk(email));
+    mark('f-loc', 'e-loc', !!loc);
     var ok = name && emailOk(email) && loc;
     err.hidden = !!ok;
     if (!ok) { (!name ? f('f-name') : !emailOk(email) ? f('f-email') : f('f-loc')).focus(); return; }
