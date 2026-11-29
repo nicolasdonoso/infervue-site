@@ -137,6 +137,11 @@ textarea{min-height:104px;resize:vertical}
 .form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
 .form-foot p{font-size:15px;line-height:22px;color:var(--muted);flex:1;min-width:220px}
 .contact-list{margin-top:32px;display:grid;gap:12px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#form-status{margin:0;padding:14px 16px;border-radius:var(--r-md);font-size:15px;line-height:22px}
+#form-status.ok{background:#E5F4E4;color:#14532D}
+#form-status.err{background:#FBEBEB;color:#8A2E12}
+button[disabled]{opacity:.6;cursor:progress}
 
 /* Footer */
 footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 40px;font-size:15px;line-height:24px}
@@ -353,11 +358,13 @@ footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 
           <div class="field"><label for="f-size">System size <span class="hint">(optional)</span></label><input id="f-size" name="size" type="text" placeholder="e.g. 24 panels or 8 kW"></div>
         </div>
         <div class="field"><label for="f-msg">Anything else? <span class="hint">(optional)</span></label><textarea id="f-msg" name="message" placeholder="When were the panels last cleaned? Roof type, access, questions…"></textarea></div>
+        <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
         <p id="form-error" role="alert" style="color:#8A2E12;font-size:15px;line-height:22px;margin:0" hidden>Please fill in your name, a valid email and your location.</p>
         <div class="form-foot">
           <button class="btn btn-primary" type="submit">Send request</button>
-          <p>This opens your email app with your details filled in, addressed to hello@infervue.com.</p>
+          <p>We’ll reply to you by email.</p>
         </div>
+        <p id="form-status" role="status" tabindex="-1" hidden></p>
       </form>
     </div>
   </section>
@@ -386,9 +393,14 @@ footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 
 
 <script>
 (function(){
+  // Google Apps Script web app URL. Empty = fall back to the visitor's email app.
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbw9srpZ9zTY2TmKZHqrGrug7jTnRGyT-3MXyJVR0vCLk-jm9KhedrxBpsgpiS1OmaLb/exec';
   var T = {
     subjects: ['Home cleaning quote', 'Business rooftop quote', 'Pilot request'],
-    seg: 'I am a', name: 'Name', email: 'Email', loc: 'Location', size: 'System size'
+    seg: 'I am a', name: 'Name', email: 'Email', loc: 'Location', size: 'System size',
+    sending: 'Sending…',
+    sent: 'Thanks, your request was sent. We’ll reply by email.',
+    failed: 'Sorry, your request couldn’t be sent. Please write to <a href="mailto:hello@infervue.com">hello@infervue.com</a>.'
   };
   var radios = document.querySelectorAll('input[name=segment]');
   // Buttons that point at the form preselect who is asking.
@@ -413,7 +425,26 @@ footer{background:var(--sand);border-top:1px solid var(--border);padding:56px 0 
     var i = 0; radios.forEach(function(r, k){ if (r.checked) i = k; });
     var body = T.seg + ': ' + radios[i].value + '\n' + T.name + ': ' + name + '\n' + T.email + ': ' + email +
                '\n' + T.loc + ': ' + loc + '\n' + T.size + ': ' + (f('f-size').value.trim() || '-') + '\n\n' + f('f-msg').value.trim();
-    window.location.href = 'mailto:hello@infervue.com?subject=' + encodeURIComponent(T.subjects[i] + ' · ' + loc) + '&body=' + encodeURIComponent(body);
+    var mailto = 'mailto:hello@infervue.com?subject=' + encodeURIComponent(T.subjects[i] + ' · ' + loc) + '&body=' + encodeURIComponent(body);
+    if (!ENDPOINT) { window.location.href = mailto; return; }
+    var btn = form.querySelector('button[type=submit]'), label = btn.textContent;
+    var status = document.getElementById('form-status');
+    btn.disabled = true; btn.textContent = T.sending; status.hidden = true;
+    var data = new URLSearchParams({
+      lang: document.documentElement.lang, segment: radios[i].value, name: name, email: email,
+      location: loc, size: f('f-size').value.trim(), message: f('f-msg').value.trim(), website: f('f-website').value
+    });
+    fetch(ENDPOINT, { method: 'POST', body: data })
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        if (!res.ok) throw new Error(res.error || 'failed');
+        form.reset(); radios[0].checked = true;
+        status.className = 'ok'; status.textContent = T.sent; status.hidden = false; status.focus();
+      })
+      .catch(function(){
+        status.className = 'err'; status.innerHTML = T.failed; status.hidden = false; status.focus();
+      })
+      .then(function(){ btn.disabled = false; btn.textContent = label; });
   });
 })();
 </script>
