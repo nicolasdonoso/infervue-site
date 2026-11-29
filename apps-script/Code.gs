@@ -99,6 +99,7 @@ function deliver_(subject, body, replyTo) {
 function authorize() {
   Gmail.Users.getProfile('me');
   MailApp.getRemainingDailyQuota();
+  if (SHEET_ID) SpreadsheetApp.openById(SHEET_ID).getName();
 }
 
 function doGet() {
